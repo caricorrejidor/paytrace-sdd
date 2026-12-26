@@ -4,7 +4,7 @@
 >
 > **Principio de producto:** PayTrace nunca nombra una causa sin citar el evento del trace que la prueba. Si la evidencia no alcanza, responde "no concluyente". Tampoco diagnostica operaciones sin fallo.
 
-*04/11/2026 · Entregable del Módulo 1 · Sigue la plantilla de PRD de la Clase 2*
+*04/11/2026 · Entregable del Módulo 1 · Sigue la plantilla de PRD de la Clase 2 · Actualizado en el Módulo 4 según las specs 001 y 002*
 
 ---
 
@@ -39,14 +39,17 @@
 |---|---|
 | **Operación** | Una transferencia simulada, con un ID único, un estado y un trace. El ID tiene el formato `OP-` seguido de 4 dígitos, en mayúscula (ej.: OP-0001); cualquier otra forma, como `op1` u `op-0001`, es un formato inválido. Las operaciones generadas con RF-01 toman el siguiente ID libre, así no repiten un ID existente. Ninguna operación usa IDs `OP-9xxx`: AC-04 usa OP-9999 como ID inexistente. Estados: **OK** (se acreditó en destino), **fallida** (la operación se rechazó: no se acredita en destino) o **pendiente** (todavía no hay un resultado final) |
 | **Evento** | Un hecho del trace. Tiene ID de evento, momento, tipo, quién lo emite (origen, proveedor o banco destino) y, si es un rechazo, un código de motivo ISO 20022 |
+| **Evento clave** | El evento que prueba la causa. Para las reglas es únicamente un rechazo en origen con código AM04, un rechazo del banco destino con código AC01 o un rechazo por timeout con código AB05. La acreditación en destino del caso OK no cuenta como evento clave para las reglas |
 | **Trace** | La lista de eventos de una operación, unificada y en orden |
 | **Caso** | El escenario con el que se generó la operación (tabla de §3). Las reglas **no** conocen el caso: solo ven el trace |
 | **Causa** | Uno de los valores de la columna "Causa" de la tabla de casos, con ese nombre exacto, o "no concluyente" |
-| **Diagnóstico** | Lo que devuelve PayTrace cuando el analista lo pide. Tiene 3 campos: causa, eventos citados (por ID de evento; vacío si la causa es "no concluyente") y recomendación. Si la operación está pendiente y todavía no pasó el plazo de espera, en lugar del diagnóstico responde "La operación sigue en curso" |
+| **Diagnóstico** | Lo que devuelve PayTrace cuando el analista lo pide. Tiene 4 campos: causa, eventos citados (por ID de evento), recomendación y evidencia de la recomendación (por ID de evento). Si la causa es "no concluyente", los eventos citados van vacíos cuando no hay ningún evento clave, o son los eventos clave en conflicto cuando hay más de uno. Si la operación es OK, o está pendiente y todavía no pasó el plazo de espera, en lugar del diagnóstico responde un mensaje ("La operación no tiene un fallo para investigar" o "La operación sigue en curso"), sin ninguno de los 4 campos |
+| **Evidencia de la recomendación** | Campo `evidencia_recomendacion` del diagnóstico: los IDs de todas las reversas del débito posteriores al evento clave. Si hay más de una, se citan todas en orden cronológico (el del trace), de la más antigua a la más nueva. Una reversa anterior al evento clave no cuenta. Solo puede tener IDs si la causa es "cuenta incorrecta" o "timeout"; si no hay ninguna reversa posterior, o la causa es otra, va vacía. No reemplaza a los eventos citados, que prueban la causa |
 | **Conjunto de evaluación** | 25 operaciones fijas: 5 de cada caso de la tabla de §3, salvo el caso OK. Salen de un archivo de datos fijo, con IDs y horarios que no cambian entre corridas. No se generan con RF-01, pero conviven en la misma app con las operaciones generadas |
 | **Plazo de espera** | Más de 10 minutos sin eventos nuevos desde el último evento del trace. Con exactamente 10 minutos, la operación sigue en curso. Una transferencia inmediata se resuelve en segundos: si pasan más de 10 minutos sin eventos, la operación se trabó |
 | **Hora de referencia** | La hora que se usa como "ahora" para calcular el plazo de espera cuando los datos son fijos |
 | **Archivo de prueba de plazo** | Un archivo de datos fijo, aparte del conjunto de evaluación, con 2 operaciones pendientes: una cuyo último evento es 2 minutos anterior a su hora de referencia y otra cuyo último evento es exactamente 10 minutos anterior a su hora de referencia. Se usa solo en AC-12 y AC-15 |
+| **Archivo de casos borde** | Un archivo de datos fijo, aparte del conjunto de evaluación, con 3 operaciones fallidas: una sin ningún evento clave (con una reversa del débito), una con dos eventos clave de códigos distintos (AC01 y AB05, seguidos de una reversa del débito) y una con dos rechazos por timeout AB05. Se usa en AC-18 y AC-19 |
 
 ---
 
@@ -70,22 +73,24 @@
 | RF-03 | Buscar una operación por su ID | Imprescindible | OBJ-1 |
 | RF-04 | Mostrar el trace de una operación en orden cronológico | Imprescindible | OBJ-1 |
 | RF-05 | Indicar como causa una de las causas de la tabla de casos, según el evento clave del trace | Imprescindible | OBJ-1 · OBJ-4 |
-| RF-06 | Citar, por su ID, solo el evento clave del trace que prueba la causa | Imprescindible | OBJ-2 |
-| RF-07 | Mostrar la recomendación de la tabla de casos que corresponde al trace | Imprescindible | OBJ-1 |
-| RF-08 | Responder "no concluyente", sin eventos citados, cuando el trace no prueba ninguna causa y ya pasó el plazo de espera | Imprescindible | OBJ-3 |
+| RF-06 | Cuando nombra una causa, citar, por su ID, solo el evento clave del trace que prueba la causa | Imprescindible | OBJ-2 |
+| RF-07 | Mostrar la recomendación de la tabla de casos que corresponde al trace, junto con la evidencia de la recomendación: los IDs de las reversas del débito posteriores al evento clave que la respaldan, o vacía si no corresponde ninguna | Imprescindible | OBJ-1 |
+| RF-08 | Responder "no concluyente", sin nombrar ninguna causa, cuando el trace no la prueba: (a) si no hay ningún evento clave, sin eventos citados (en una fallida, enseguida; en una pendiente, solo cuando ya pasó el plazo de espera); (b) si hay más de un evento clave, aunque tengan el mismo código, citando por su ID todos los eventos clave en conflicto y recomendando "Evidencia contradictoria: revisar manualmente los eventos citados" | Imprescindible | OBJ-3 |
 | RF-09 | Avisar que no hay fallo cuando se pide el diagnóstico de una operación OK | Imprescindible | Principio de producto (no diagnosticar sin fallo) · se verifica con AC-10, fuera del conjunto de evaluación |
 | RF-10 | Responder "La operación sigue en curso", sin diagnóstico, cuando la operación está pendiente y todavía no pasó el plazo de espera | Imprescindible | Principio de producto (no inventar) · se verifica con AC-12 y AC-15, fuera del conjunto de evaluación |
 
 ### Casos que se pueden generar (RF-01)
 
-| Caso | Estado | Trace simulado (**evento clave** en negrita) | Causa | Recomendación |
-|---|---|---|---|---|
-| OK | OK | Orden enviada → débito en origen → aceptación del proveedor → **acreditación en destino** | — (no se investiga) | — |
-| Fondos insuficientes | Fallida | Orden enviada → **rechazo en origen, código AM04** | fondos insuficientes | Avisar al cliente que no tenía saldo. No se debitó nada |
-| Cuenta incorrecta | Fallida | Orden enviada → débito en origen → **rechazo del banco destino, código AC01** → reversa del débito | cuenta incorrecta | Pedir al cliente que verifique el CBU/CVU y confirmar que la reversa se acreditó |
-| Timeout con reversa | Fallida | Orden enviada → débito en origen → envío al proveedor → **rechazo por timeout, código AB05** (el proveedor informa que el banco destino no respondió a tiempo) → reversa del débito | timeout | El débito ya se devolvió: se puede reintentar la transferencia |
-| Timeout sin reversa | Fallida | Orden enviada → débito en origen → envío al proveedor → **rechazo por timeout, código AB05** (el proveedor informa que el banco destino no respondió a tiempo) | timeout | El débito todavía no se devolvió: pedir la reversa antes de reintentar. Si se reintenta antes, se cobra dos veces |
-| Trace incompleto | Pendiente | Orden enviada → débito en origen → (pasaron más de 10 minutos sin ningún evento más) | no concluyente | Pedir los logs del proveedor desde el último evento conocido |
+| Caso | Estado | Trace simulado (**evento clave** en negrita) | Causa | Recomendación | Evidencia de la recomendación |
+|---|---|---|---|---|---|
+| OK | OK | Orden enviada → débito en origen → aceptación del proveedor → **acreditación en destino** | — (no se investiga) | — | — |
+| Fondos insuficientes | Fallida | Orden enviada → **rechazo en origen, código AM04** | fondos insuficientes | Avisar al cliente que no tenía saldo. No se debitó nada | vacía |
+| Cuenta incorrecta | Fallida | Orden enviada → débito en origen → **rechazo del banco destino, código AC01** → reversa del débito | cuenta incorrecta | Pedir al cliente que verifique el CBU/CVU y confirmar que la reversa se acreditó | la reversa del débito posterior al evento clave |
+| Timeout con reversa | Fallida | Orden enviada → débito en origen → envío al proveedor → **rechazo por timeout, código AB05** (el proveedor informa que el banco destino no respondió a tiempo) → reversa del débito | timeout | El débito ya se devolvió: se puede reintentar la transferencia | la reversa del débito posterior al evento clave |
+| Timeout sin reversa | Fallida | Orden enviada → débito en origen → envío al proveedor → **rechazo por timeout, código AB05** (el proveedor informa que el banco destino no respondió a tiempo) | timeout | El débito todavía no se devolvió: pedir la reversa antes de reintentar. Si se reintenta antes, se cobra dos veces | vacía |
+| Trace incompleto | Pendiente | Orden enviada → débito en origen → (pasaron más de 10 minutos sin ningún evento más) | no concluyente | Pedir los logs del proveedor desde el último evento conocido | vacía |
+
+La acreditación en destino del caso OK está en negrita porque define el caso, pero no es un evento clave para las reglas (ver Términos).
 
 ### Flujo principal (demo)
 
@@ -95,7 +100,7 @@
 | 2 | Busca una operación por su ID (RF-03) o la elige de la lista (RF-02) |
 | 3 | Ve su trace en orden (RF-04) |
 | 4 | Pide el diagnóstico. No es automático. Si la operación es OK, el sistema avisa que no hay fallo para investigar (RF-09). Si está pendiente y todavía no pasó el plazo de espera, avisa que sigue en curso (RF-10) |
-| 5 | Si la operación es fallida, o pendiente con el plazo de espera vencido, el analista ve la causa o el resultado "no concluyente", la evidencia cuando corresponda y la recomendación (RF-05 a RF-08) |
+| 5 | Si la operación es fallida, o pendiente con el plazo de espera vencido, el analista ve la causa o el resultado "no concluyente", los eventos citados cuando corresponda, la recomendación y la evidencia de la recomendación, que puede estar vacía (RF-05 a RF-08) |
 
 ---
 
@@ -204,7 +209,7 @@ Característica: PayTrace, criterios de aceptación del MVP
     Dado que se generó una operación del caso "OK"
     Cuando el analista pide el diagnóstico
     Entonces el sistema muestra "La operación no tiene un fallo para investigar"
-    Y no se muestra causa, eventos citados ni recomendación
+    Y no se muestra causa, eventos citados, recomendación ni evidencia de la recomendación
 
   Esquema del escenario: AC-11 (RF-03) · Buscar un ID vacío o mal escrito
     Dado que el analista escribe "<id>" en la búsqueda
@@ -222,7 +227,7 @@ Característica: PayTrace, criterios de aceptación del MVP
     Dado la operación pendiente del archivo de prueba de plazo cuyo último evento es 2 minutos anterior a su hora de referencia
     Cuando el analista pide el diagnóstico
     Entonces el sistema muestra "La operación sigue en curso"
-    Y no se muestra causa, eventos citados ni recomendación
+    Y no se muestra causa, eventos citados, recomendación ni evidencia de la recomendación
 
   Escenario: AC-13 (RF-01) · El trace incompleto se genera con el plazo de espera vencido
     Dado que el analista elige el caso "trace incompleto"
@@ -239,7 +244,52 @@ Característica: PayTrace, criterios de aceptación del MVP
     Dado la operación pendiente del archivo de prueba de plazo cuyo último evento es exactamente 10 minutos anterior a su hora de referencia
     Cuando el analista pide el diagnóstico
     Entonces el sistema muestra "La operación sigue en curso"
-    Y no se muestra causa, eventos citados ni recomendación
+    Y no se muestra causa, eventos citados, recomendación ni evidencia de la recomendación
+
+  Esquema del escenario: AC-16 (RF-07) · Evidencia de la recomendación con reversa
+    Dado que se generó una operación del caso "<caso>"
+    Cuando el analista pide el diagnóstico
+    Entonces la evidencia de la recomendación tiene exactamente un ID: el de la reversa del débito posterior al evento clave
+    Y ese ID no está en los eventos citados
+
+    Ejemplos:
+      | caso                |
+      | cuenta incorrecta   |
+      | timeout con reversa |
+
+  Esquema del escenario: AC-17 (RF-07) · Evidencia de la recomendación vacía
+    Dado que se generó una operación del caso "<caso>"
+    Cuando el analista pide el diagnóstico
+    Entonces el diagnóstico incluye la evidencia de la recomendación, vacía
+
+    Ejemplos:
+      | caso                 |
+      | fondos insuficientes |
+      | timeout sin reversa  |
+      | trace incompleto     |
+
+  Esquema del escenario: AC-18 (RF-07, RF-08) · Evidencia contradictoria
+    Dado la operación fallida del archivo de casos borde con los eventos clave "<eventos_clave>"
+    Cuando el analista pide el diagnóstico
+    Entonces la causa del diagnóstico es "no concluyente"
+    Y no aparece ninguna otra causa de la tabla de casos
+    Y el diagnóstico cita exactamente esos dos eventos, por su ID
+    Y la recomendación es "Evidencia contradictoria: revisar manualmente los eventos citados"
+    Y la evidencia de la recomendación está vacía
+
+    Ejemplos:
+      | eventos_clave |
+      | AC01 y AB05   |
+      | AB05 y AB05   |
+
+  Escenario: AC-19 (RF-07, RF-08) · Operación fallida sin ningún evento clave
+    Dado la operación fallida del archivo de casos borde sin ningún evento clave, cuyo trace tiene una reversa del débito
+    Cuando el analista pide el diagnóstico
+    Entonces la causa del diagnóstico es "no concluyente"
+    Y no aparece ninguna otra causa de la tabla de casos
+    Y el diagnóstico no cita ningún evento
+    Y la recomendación es "Pedir los logs del proveedor desde el último evento conocido"
+    Y la evidencia de la recomendación está vacía
 ```
 
 ---
@@ -255,7 +305,7 @@ Característica: PayTrace, criterios de aceptación del MVP
 | Agente de IA para los casos que las reglas no cubren: queda para después del MVP |
 | Login, roles y permisos |
 | Separar operaciones por usuario: todos los analistas ven todas las operaciones simuladas |
-| Paginación de la lista de operaciones (en el MVP: las 25 del conjunto de evaluación más las que genere el analista) |
+| Paginación de la lista de operaciones (en el MVP: las 30 operaciones fijas —25 del conjunto de evaluación, 2 del archivo de prueba de plazo y 3 del archivo de casos borde— más las que genere el analista) |
 | Pagos con tarjeta u otros medios: solo transferencias |
 | Otros casos de fallo (importe no permitido `AM02`, duplicados, antifraude, etc.) |
 
