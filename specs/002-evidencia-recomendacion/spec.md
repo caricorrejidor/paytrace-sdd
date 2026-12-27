@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft
+**Status**: Approved
 
 **Input**: User description: "Feature 002 sobre la feature 001 (specs/001-diagnostico-transferencias/spec.md). Escribila en español, sin stack ni decisiones técnicas. Origen: devolución del profe a la v2. Cambio: el diagnóstico suma un campo "evidencia de la recomendación" con los IDs de los eventos que respaldan la recomendación. En "cuenta incorrecta" y en "timeout con reversa" es la reversa del débito posterior al evento clave; en fondos insuficientes, timeout sin reversa y "no concluyente" (sin evento clave o con evidencia contradictoria) va vacío. En las respuestas sin diagnóstico ("en curso" y operación OK) no aparece. Lo que NO cambia: "eventos citados" sigue citando exactamente un evento, el que prueba la causa (constitución, principio I). Donde algo no esté decidido, dejá [NEEDS CLARIFICATION]. No commitees."
 
